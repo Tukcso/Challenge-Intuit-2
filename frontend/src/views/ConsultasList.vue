@@ -1,0 +1,112 @@
+<template>
+  <div>
+    <h2>Consultas</h2>
+    <p v-if="error" class="alert-error">{{ error }}</p>
+    <table v-if="consultas.length">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Afiliado</th>
+          <th>Profesional</th>
+          <th>Especialidad</th>
+          <th>Fecha y hora</th>
+          <th>Modalidad</th>
+          <th>Estado</th>
+          <th>Motivo</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="consulta in consultas" :key="consulta.id">
+          <td>{{ consulta.id }}</td>
+          <td>{{ consulta.afiliado?.nombreCompleto }}</td>
+          <td>{{ consulta.profesional?.nombreCompleto }}</td>
+          <td>{{ consulta.profesional?.especialidad }}</td>
+          <td>{{ formatFecha(consulta.fechaHora) }}</td>
+          <td>{{ consulta.modalidad }}</td>
+          <td>
+            <span :class="['badge', `badge-${consulta.estado?.toLowerCase()}`]">{{ consulta.estado }}</span>
+          </td>
+          <td>{{ consulta.motivo }}</td>
+          <td>
+            <router-link :to="`/consultas/${consulta.id}`">Ver</router-link>
+            <button
+              v-if="puedeCancelar(consulta)"
+              class="btn-danger"
+              style="margin-left: 8px"
+              @click="cancelar(consulta.id)"
+            >
+              Cancelar
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-else>No hay consultas registradas.</p>
+  </div>
+</template>
+
+<script>
+import { consultasApi, getErrorMessage } from '../services/api'
+
+export default {
+  name: 'ConsultasList',
+  data() {
+    return {
+      consultas: [],
+      error: ''
+    }
+  },
+  async mounted() {
+    try {
+      const res = await consultasApi.getAll()
+      this.consultas = res.data
+    } catch (err) {
+      this.error = getErrorMessage(err)
+    }
+  },
+  methods: {
+    formatFecha(fecha) {
+      return new Date(fecha).toLocaleString('es-AR')
+    },
+    puedeCancelar(consulta) {
+      return consulta.estado === 'Pendiente' || consulta.estado === 'Confirmado'
+    },
+    async cancelar(id) {
+      this.error = ''
+      try {
+        const res = await consultasApi.cancelar(id)
+        const idx = this.consultas.findIndex(c => c.id === id)
+        if (idx !== -1) {
+          this.consultas.splice(idx, 1, res.data)
+        }
+      } catch (err) {
+        this.error = getErrorMessage(err)
+      }
+    }
+  }
+}
+</script>
+
+<style scoped>
+.badge {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-pendiente    { background: #fff3cd; color: #856404; }
+.badge-confirmado   { background: #d4edda; color: #155724; }
+.badge-cancelado    { background: #f8d7da; color: #721c24; }
+.badge-atendido     { background: #d1ecf1; color: #0c5460; }
+.badge-inasistencia { background: #e2e3e5; color: #383d41; }
+
+.alert-error {
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #b71c1c;
+  font-size: 14px;
+}
+</style>
